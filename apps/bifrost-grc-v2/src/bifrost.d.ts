@@ -29,6 +29,10 @@ declare module "bifrost" {
 
   export const BifrostProvider: ComponentType<BifrostProviderProps>;
   export function useBifrostContext(): BifrostContextValue;
+  export function useUser(): {
+    roles: string[];
+    isPlatformAdmin: boolean;
+  };
 
   export interface BrandPaletteTheme {
     primary: string;
