@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useBifrostContext } from "bifrost";
+import { useBifrostContext, useUser } from "bifrost";
 
 export interface CurrentUser {
   id: string | null;
@@ -53,6 +53,9 @@ export function useCurrentUser(): CurrentUser {
 }
 
 export function useGrcPermissions() {
-  const user = useCurrentUser();
-  return useMemo(() => ({ canEdit: canEditGrc(user) }), [user]);
+  const { roles, isPlatformAdmin } = useUser();
+  return useMemo(
+    () => ({ canEdit: canEditGrc({ roleNames: roles, isPlatformAdmin }) }),
+    [roles, isPlatformAdmin],
+  );
 }

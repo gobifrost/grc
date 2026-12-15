@@ -44,3 +44,11 @@ def test_primary_grc_mutation_surfaces_use_the_auditor_gate():
         source = (APP / relative_path).read_text()
         assert "useGrcPermissions" in source, relative_path
         assert "canEdit" in source, relative_path
+
+
+def test_editor_gate_uses_sdk_user_roles():
+    source = (APP / "lib" / "current-user.ts").read_text()
+    gate = source.split("export function useGrcPermissions()", 1)[1]
+
+    assert "const { roles, isPlatformAdmin } = useUser()" in gate
+    assert "canEditGrc({ roleNames: roles, isPlatformAdmin })" in gate
