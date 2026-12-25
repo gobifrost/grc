@@ -23,6 +23,9 @@ tables:
         name: status
         type: string
         default: not_assessed
+      - name: ig1_maturity
+        type: number
+        description: Assessor rating for CIS RAM v2.2 IG1 (1–5).
       - name: implementation_percentage
         type: number
         default: 0
@@ -352,6 +355,9 @@ tables:
         name: status
         type: string
         default: draft
+      - name: ig1_profile
+        type: string
+        description: Operator-supplied CIS RAM v2.2 IG1 scoring configuration as JSON.
       - name: progress_percentage
         type: number
         default: 0

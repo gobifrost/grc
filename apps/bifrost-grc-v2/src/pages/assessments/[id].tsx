@@ -19,6 +19,7 @@ import ThemedSelect, {
 import UserPicker from "../../components/shared/UserPicker";
 import { confirm } from "../../components/shared/ConfirmDialog";
 import BifrostDialogFrame from "../../components/shared/BifrostDialogFrame";
+import Ig1Scores from "../../components/assessment-filler/Ig1Scores";
 import ControlRow from "../../components/assessment-filler/ControlRow";
 import type {
   LinkedAppliedControl,
@@ -92,7 +93,7 @@ function fmtDate(iso?: string | null): string {
   }
 }
 
-type TabKey = "overview" | "controls" | "evidence";
+type TabKey = "ig1" | "overview" | "controls" | "evidence";
 const ASSESSMENT_STATUSES: AssessmentStatus[] = [
   "draft",
   "in_progress",
@@ -1053,6 +1054,8 @@ export default function AssessmentDetailPage() {
     { value: "evidence", label: `Evidence (${evidence.length})` },
   ];
 
+  if (assessment.ig1_profile || tab === "ig1") tabs.push({ value: "ig1", label: "IG1 risk" });
+
   const statusOptions: ThemedSelectOption[] = ASSESSMENT_STATUSES.map((s) => ({
     label: fmtStatus(s),
     value: s }));
@@ -1257,21 +1260,39 @@ export default function AssessmentDetailPage() {
       </div>
 
       {/* Tab body */}
-      {tab === "overview" ? (
-        <OverviewTab
-          stats={stats}
-          domainBreakdown={domainBreakdown}
-          recentControls={mergedAcRows
-            .filter((ac) => !!ac.assessed_at)
-            .slice()
-            .sort((a, b) => {
-              const ta = a.assessed_at ? new Date(a.assessed_at).getTime() : 0;
-              const tb = b.assessed_at ? new Date(b.assessed_at).getTime() : 0;
-              return tb - ta;
-            })
-            .slice(0, 5)}
-          controlById={controlById}
+      {tab === "ig1" && assessment.id === assessmentId && (
+        <Ig1Scores
+          key={assessment.id}
+          assessment={assessment}
+          controls={controls.filter(control => control.framework_id === assessment.framework_id)}
+          rows={mergedAcRows.filter(row => row.assessment_id === assessment.id)}
+          canEdit={canEdit}
+          onProfile={raw => setAssessment(current => current?.id === assessmentId
+            ? { ...current, ig1_profile: raw } : current)}
         />
+      )}
+      {tab === "overview" ? (
+        <>
+          {canEdit && !assessment.ig1_profile && (
+            <button className="cv-btn cv-btn--secondary cv-btn--sm mb-3" onClick={() => setTab("ig1")}>
+              Configure CIS RAM IG1
+            </button>
+          )}
+          <OverviewTab
+            stats={stats}
+            domainBreakdown={domainBreakdown}
+            recentControls={mergedAcRows
+              .filter((ac) => !!ac.assessed_at)
+              .slice()
+              .sort((a, b) => {
+                const ta = a.assessed_at ? new Date(a.assessed_at).getTime() : 0;
+                const tb = b.assessed_at ? new Date(b.assessed_at).getTime() : 0;
+                return tb - ta;
+              })
+              .slice(0, 5)}
+            controlById={controlById}
+          />
+        </>
       ) : null}
 
       {tab === "controls" ? (

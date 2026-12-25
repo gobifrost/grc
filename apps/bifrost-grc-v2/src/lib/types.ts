@@ -199,6 +199,7 @@ export interface Assessment extends RowBase {
   framework_id: string;
   name: string;
   status?: AssessmentStatus;
+  ig1_profile?: string | null;
   progress_percentage?: number;
   started_at?: string | null;
   completed_at?: string | null;
@@ -223,6 +224,7 @@ export interface AssessmentControl extends RowBase {
   assessment_id: string;
   control_id: string;
   status?: ControlStatus;
+  ig1_maturity?: number | null;
   implementation_percentage?: number;
   notes?: string | null;
   assessed_by?: string | null;
