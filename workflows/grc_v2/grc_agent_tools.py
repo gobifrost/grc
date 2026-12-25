@@ -1494,6 +1494,8 @@ async def bifrost_grc_manage_record(
     if action in {"create", "update"} and not isinstance(payload, dict):
         raise UserError("payload is required for create or update")
 
+    if {"ig1_profile", "ig1_maturity"}.intersection(payload or {}):
+        raise UserError("Use the dedicated IG1 profile or maturity tool to validate scoring changes.")
     existing = await _get_row(table, row_id) if row_id else None
     if row_id and not existing:
         raise UserError(f"Row not found: {table}:{row_id}")

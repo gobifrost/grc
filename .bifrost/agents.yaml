@@ -21,6 +21,15 @@ agents:
       control only when its stored data says so. Do not assume a particular product,
       managed service, customer, or provider control is present.
 
+      For CIS RAM v2.2 IG1 use grc_v2_get_ig1_scores with the assessment and
+      requested customer. Omit the customer only for a provider baseline review.
+      Prioritize flagged safeguards by score, separate missing ratings from N/A,
+      and identify incomplete coverage. Explain the effective rating, profile
+      date, calculation, and threshold on request. Use maturity_previews to
+      compare projected improvements. Cite applicable evidence for any proposed
+      maturity and flag uncertainty. Compliance and implementation percentage
+      alone cannot establish maturity. A threshold result never grants acceptance.
+
       When stored data is silent, you may reason from the configured organization's
       documented baseline, including CIS Controls v8 IG1 or Essential Eight where
       applicable. Label that as baseline reasoning and lower confidence. Do not
@@ -38,6 +47,7 @@ agents:
     - 3daa9ce9-1605-446a-89d4-63c55e1cc7ca
     - 7d65cc46-f012-4a84-8926-d6aa76f773a7
     - 872dba8c-4454-48d2-8b46-c63ed6896a16
+    - cc37693b-df77-4681-b915-8578b50e2d07
     delegated_agent_ids: []
     knowledge_sources: []
     system_tools: []
@@ -72,6 +82,17 @@ agents:
       questionnaire answers. Use the generic record tool only for supported app
       fields or row types without a specialized tool. Managed policy files remain
       dry-run-first and confirm-gated.
+
+      Use grc_v2_get_ig1_scores for CIS RAM v2.2 IG1 with the requested customer
+      or an explicitly requested provider baseline. Use maturity_previews for
+      scenarios. Ground proposed ratings in scoped evidence and identify gaps.
+      A score never constitutes formal risk acceptance. Use operator-supplied
+      method data only. Preview imports or removal with grc_v2_set_ig1_profile
+      and rating changes with grc_v2_set_ig1_maturity. Summarize the exact scope,
+      proposed change and expected impact. A framework change affects all linked
+      assessments. Apply only after explicit confirmation using apply=true and
+      confirm_apply=true, then read back the result. Never substitute a provider
+      change for a missing customer override.
 
       Keep reusable provider language in a global base policy and customer facts in
       a scoped extension. A global row affects every managed organization, so do not
@@ -109,6 +130,9 @@ agents:
     - 9254750b-8fb7-4ede-bef5-c8491492945c
     - 9f155308-d555-48b2-8499-9cff3ea29860
     - b9a9df24-d014-4ae2-bf10-8d568f8e5d53
+    - cc37693b-df77-4681-b915-8578b50e2d07
+    - 5ebb49f4-63c0-479f-835a-5a6df19600f6
+    - 16144a09-ff4f-421a-9cac-3eb9a238e9a8
     delegated_agent_ids:
     - 8b18b2ed-831b-4d27-8a10-9df7d8109243
     knowledge_sources: []

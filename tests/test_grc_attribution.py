@@ -96,3 +96,14 @@ async def test_governed_approval_records_caller_and_history(actor,monkeypatch):
     assert result["data"]["approved_by"] == "caller"
     assert history.await_args.kwargs["before"]["status"] == "draft"
     assert history.await_args.kwargs["after"]["approved_by"] == "caller"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("table,field", [
+    ("grc-frameworks", "ig1_profile"),
+    ("grc-assessment-controls", "ig1_maturity"),
+])
+async def test_generic_tool_requires_dedicated_ig1_validation(monkeypatch, table, field):
+    monkeypatch.setattr(tools, "_provider_owner_id", lambda: "provider")
+    with pytest.raises(UserError, match="dedicated IG1"):
+        await tools.bifrost_grc_manage_record(table, "update", {field: None}, row_id="row")

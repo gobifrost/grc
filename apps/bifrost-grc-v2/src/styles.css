@@ -791,6 +791,28 @@ textarea.cv-field { line-height: 1.5; min-height: 96px; resize: vertical; }
 .cv-segmented--equal { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .cv-segmented--equal .cv-segmented__btn { min-width: 0; white-space: nowrap; }
 .cv-segmented--full { width: 100%; }
+.cv-status-options.cv-segmented--equal {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cv-status-options .cv-segmented__btn {
+  flex: 1 0 auto;
+  padding-inline: 7px;
+}
+
+.cv-status-select { display: none; }
+@media (max-width: 640px) {
+  .cv-status-options.cv-segmented--equal { display: none; }
+  .cv-status-select {
+    display: block;
+    width: 100%;
+    padding: 8px;
+    color: var(--cv-fg-1);
+    background: var(--cv-bg-2);
+    border: 1px solid var(--cv-border);
+    border-radius: var(--cv-r-sm);
+  }
+}
 
 /* ---------- Canonical finite-state controls ---------- */
 .cv-state-group {

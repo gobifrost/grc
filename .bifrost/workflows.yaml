@@ -3446,3 +3446,45 @@ workflows:
     category: grc
     tags: []
     role_names: [GRC Viewer]
+  cc37693b-df77-4681-b915-8578b50e2d07:
+    id: cc37693b-df77-4681-b915-8578b50e2d07
+    name: grc_v2_get_ig1_scores
+    path: workflows/grc_v2/grc_ig1.py
+    function_name: grc_v2_get_ig1_scores
+    type: tool
+    access_level: role_based
+    endpoint_enabled: false
+    timeout_seconds: 1800
+    public_endpoint: false
+    description: Read the effective CIS Controls v8 IG1 score inputs, outcomes, and optional what-if maturity previews for one assessment and customer.
+    category: grc
+    tags: []
+    role_names: [GRC Auditor, GRC Administrator, GRC Contributor]
+  5ebb49f4-63c0-479f-835a-5a6df19600f6:
+    id: 5ebb49f4-63c0-479f-835a-5a6df19600f6
+    name: grc_v2_set_ig1_profile
+    path: workflows/grc_v2/grc_ig1.py
+    function_name: grc_v2_set_ig1_profile
+    type: tool
+    access_level: role_based
+    endpoint_enabled: false
+    timeout_seconds: 1800
+    public_endpoint: false
+    description: Confirm-gated set or clear of a framework's JSON-encoded CIS Controls v8 IG1 scoring profile.
+    category: grc
+    tags: []
+    role_names: [GRC Administrator, GRC Contributor]
+  16144a09-ff4f-421a-9cac-3eb9a238e9a8:
+    id: 16144a09-ff4f-421a-9cac-3eb9a238e9a8
+    name: grc_v2_set_ig1_maturity
+    path: workflows/grc_v2/grc_ig1.py
+    function_name: grc_v2_set_ig1_maturity
+    type: tool
+    access_level: role_based
+    endpoint_enabled: false
+    timeout_seconds: 1800
+    public_endpoint: false
+    description: Confirm-gated update of an IG1 baseline maturity or an existing customer-specific override maturity.
+    category: grc
+    tags: []
+    role_names: [GRC Administrator, GRC Contributor]

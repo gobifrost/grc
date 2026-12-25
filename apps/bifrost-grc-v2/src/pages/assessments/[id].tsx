@@ -19,6 +19,7 @@ import ThemedSelect, {
 import UserPicker from "../../components/shared/UserPicker";
 import { confirm } from "../../components/shared/ConfirmDialog";
 import BifrostDialogFrame from "../../components/shared/BifrostDialogFrame";
+import { useIg1Review, Ig1Summary, Ig1Rating, riskLabel } from "../../components/assessment-filler/Ig1Scores";
 import ControlRow from "../../components/assessment-filler/ControlRow";
 import type {
   LinkedAppliedControl,
@@ -250,8 +251,7 @@ export default function AssessmentDetailPage() {
         });
 
         // Dedupe by (control_id, customer_organization_id): keep the most recently
-        // updated row, delete the rest. Cleans up duplicates from before we
-        // switched to deterministic ids.
+        // updated row for display. Duplicate rows may contain distinct ratings.
         const groups = new Map<string, AssessmentControlOverride[]>();
         for (const o of flat) {
           const k = `${o.control_id}|${o.customer_organization_id}`;
@@ -260,7 +260,6 @@ export default function AssessmentDetailPage() {
           groups.set(k, arr);
         }
         const survivors: AssessmentControlOverride[] = [];
-        const dupesToDelete: string[] = [];
         for (const arr of groups.values()) {
           if (arr.length === 1) {
             survivors.push(arr[0]);
@@ -268,18 +267,9 @@ export default function AssessmentDetailPage() {
           }
           arr.sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""));
           survivors.push(arr[0]);
-          dupesToDelete.push(...arr.slice(1).map((o) => o.id));
         }
         if (cancelled) return;
         setOverrides(survivors);
-        if (dupesToDelete.length > 0) {
-          console.log(`[grc] cleaning ${dupesToDelete.length} duplicate override(s)`);
-          await Promise.all(
-            dupesToDelete.map((id) =>
-              tables.delete(TABLE_ASSESSMENT_CONTROL_OVERRIDES, id).catch(() => {}),
-            ),
-          );
-        }
       })
       .catch((e: unknown) => {
         console.error("[grc] load overrides failed", e);
@@ -1276,6 +1266,9 @@ export default function AssessmentDetailPage() {
 
       {tab === "controls" ? (
         <ControlsTab
+          key={assessmentId + ":" + viewedOrganizationId}
+          scoringEnabled={Boolean(assessment.ig1_profile || (framework?.id === frameworkId && framework.ig1_profile))}
+          canEdit={canEdit}
           assessmentId={assessmentId}
           onOpenFlashcards={() => setFlashcardOpen(true)}
           domains={domains}
@@ -1529,6 +1522,8 @@ function OverviewTab({ stats, domainBreakdown, recentControls, controlById }: Ov
 
 // ----- Controls tab -----
 interface ControlsTabProps {
+  scoringEnabled: boolean;
+  canEdit: boolean;
   assessmentId: string;
   onOpenFlashcards: () => void;
   domains: Domain[];
@@ -1635,7 +1630,10 @@ function ControlsTab(props: ControlsTabProps) {
     return m;
   }, [mergedAcRows]);
 
-  const [customerLens, setCustomerLens] = useState("");
+  const { organizationId, canSwitchOrganizations } = useOrganizationView();
+  const [selectedCustomer, setCustomerLens] = useState<string>();
+  const defaultLens = props.scoringEnabled ? organizationId ?? "" : "";
+  const customerLens = canSwitchOrganizations ? selectedCustomer ?? defaultLens : organizationId ?? "";
   const customerOptions = useMemo(() => {
     const eligible = (appliedOrganizations == null
       ? Array.from(orgNameById.keys())
@@ -1663,6 +1661,7 @@ function ControlsTab(props: ControlsTabProps) {
     };
   }, [lensRows]);
 
+  const review = useIg1Review(props.scoringEnabled, assessmentId, customerLens, lensRows);
   const renderRow = (ac: AssessmentControl) => {
     const current = mergedById.get(ac.id) ?? ac;
     const override = customerLens
@@ -1673,10 +1672,21 @@ function ControlsTab(props: ControlsTabProps) {
     const ctrl = controlById.get(current.control_id);
     const evList = evidenceByControl.get(current.control_id) ?? [];
     const ovList = overridesByControl.get(current.control_id) ?? [];
+    const risk = review.byId.get(current.id);
     return (
       <ControlRow
         key={current.id}
         ac={effective}
+        riskLabel={risk && riskLabel(risk)}
+        riskEditor={risk && (
+          <Ig1Rating
+            key={customerLens + current.id}
+            row={risk}
+            scope={customerLens ? orgNameById.get(customerLens) ?? customerLens : "Provider baseline"}
+            canEdit={props.canEdit}
+            review={review}
+          />
+        )}
         control={ctrl}
         evidence={evList}
         mappedAppliedControls={mappedAppliedByControl.get(current.control_id) ?? []}
@@ -1739,13 +1749,13 @@ function ControlsTab(props: ControlsTabProps) {
           <label className="cv-section-label" htmlFor="assessment-customer-lens">
             View controls for
           </label>
-          <ThemedSelect
+          {canSwitchOrganizations ? <ThemedSelect
             id="assessment-customer-lens"
             value={customerLens}
             options={customerOptions}
             onChange={setCustomerLens}
             ariaLabel="Assessment customer lens"
-          />
+          /> : <strong>{orgNameById.get(customerLens) ?? "My organization"}</strong>}
           <span className="cv-small">
             {customerLens ? "Showing this customer's effective overrides." : "Showing the baseline inherited by customers without exceptions."}
           </span>
@@ -1774,7 +1784,14 @@ function ControlsTab(props: ControlsTabProps) {
         </div>
       </div>
 
-      <div className="cv-assessment-controls__domains">
+      {props.scoringEnabled && <Ig1Summary review={review} />}
+      {review.focused ? (
+        <div className="cv-card" style={{ padding: 0 }}>
+          {review.focused.map(row => renderRow(row))}
+          {!review.focused.length && <p className="p-4">No matching controls. Select all controls to continue.</p>}
+        </div>
+      ) : (
+        <div className="cv-assessment-controls__domains">
           {domains.map((d) => {
             const rows = byDomain.get(d.id) ?? [];
             if (rows.length === 0) return null;
@@ -1834,7 +1851,8 @@ function ControlsTab(props: ControlsTabProps) {
               <div>{orphans.map(renderRow)}</div>
             </div>
           ) : null}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
