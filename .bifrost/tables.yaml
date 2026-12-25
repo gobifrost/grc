@@ -877,6 +877,9 @@ tables:
       - name: version
         type: string
         description: Version identifier
+      - name: ig1_profile
+        type: string
+        description: JSON-encoded CIS Controls v8 IG1 scoring profile for this framework.
       - enum:
         - global
         - organization
@@ -1914,6 +1917,9 @@ tables:
         name: status
         required: true
         type: string
+      - name: ig1_maturity
+        type: number
+        description: Organization-specific CIS RAM v2.2 IG1 maturity rating (1–5).
       - default: 0
         name: implementation_percentage
         type: number

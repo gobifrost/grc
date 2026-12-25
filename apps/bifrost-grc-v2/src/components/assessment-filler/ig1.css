@@ -1,0 +1,72 @@
+.ig1-summary, .ig1-rating {
+  border: 1px solid var(--cv-border);
+  background: var(--cv-bg-2);
+  border-radius: var(--cv-r-md);
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  font-size: var(--cv-fs-body);
+}
+.ig1-line, .ig1-options, .ig1-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.ig1-line { justify-content: space-between; }
+.ig1-label, .ig1-meta { color: var(--cv-fg-3); font-size: 12px; }
+.ig1-label { margin-top: 3px; }
+.ig1-filters { gap: 6px; }
+.ig1-filter {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  gap: 7px;
+  border-radius: var(--cv-r-sm);
+  border: 1px solid var(--cv-border);
+  color: var(--cv-fg-1);
+  font-weight: 500;
+  cursor: pointer;
+}
+.ig1-filter:hover { border-color: var(--cv-bd-hover); }
+.ig1-filter[aria-pressed=true] {
+  border-color: var(--cv-action);
+  background: var(--cv-gS);
+}
+.ig1-filter strong { font-variant-numeric: tabular-nums; }
+.ig1-rail { display: flex; height: 6px; border-radius: 5px; overflow: hidden; gap: 2px; }
+.ig1-marker { width: 8px; height: 8px; border-radius: 50%; }
+.ig1-rating { border-radius: var(--cv-r-sm); }
+.ig1-options { gap: 6px; }
+.ig1-options button { min-width: 36px; min-height: 34px; justify-content: center; }
+.ig1-options button[aria-pressed=true] {
+  background: var(--cv-action);
+  color: var(--bf-primary-foreground);
+  border-color: var(--cv-action);
+}
+.ig1-rating summary { cursor: pointer; color: var(--cv-action); width: fit-content; }
+.ig1-rating details p { margin-top: 6px; }
+.ig1-preview { background: var(--cv-bg-3); border-radius: var(--cv-r-sm); padding: 10px 12px; }
+.ig1-setup { display: grid; gap: 14px; overflow-wrap: anywhere; }
+.ig1-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  border: 1px dashed var(--cv-bd-hover);
+  border-radius: var(--cv-r-sm);
+  background: var(--cv-bg-3);
+  color: var(--cv-action);
+  cursor: pointer;
+}
+.ig1-file:focus-within { outline: 2px solid var(--cv-action); }
+
+@media (max-width: 640px) {
+  .ig1-levels > span { flex-basis: 100%; }
+  .ig1-levels button { padding-inline: 8px; }
+  .ig1-preview .cv-btn { white-space: normal; overflow-wrap: anywhere; }
+  .ig1-filters { display: grid; grid-template-columns: 1fr 1fr; }
+  .ig1-filter { padding: 6px; font-size: 12px; gap: 4px; }
+}

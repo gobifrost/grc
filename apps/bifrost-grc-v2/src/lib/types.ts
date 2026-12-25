@@ -15,6 +15,7 @@ export interface RowBase {
 
 // ----- grc-frameworks -----
 export interface Framework extends RowBase {
+  ig1_profile?: string | null;
   name: string;
   description?: string | null;
   version?: string | null;

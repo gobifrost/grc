@@ -1,141 +1,172 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useWorkflowMutation } from "bifrost";
 import { toast } from "sonner";
-import { TABLE_ASSESSMENTS, TABLE_ASSESSMENT_CONTROLS } from "../../lib/grc-tables";
-import { useGovernedTables } from "../../lib/governed-tables";
-import { assessmentScores, method, parseProfile } from "../../lib/ig1";
-import type { Assessment, AssessmentControl, Control } from "../../lib/types";
+import { RefreshCw } from "lucide-react";
+import { IG1_READ, IG1_RATE, category, type Ig1Report, type SafeguardScore } from "../../lib/ig1";
+import type { AssessmentControl } from "../../lib/types";
+import "./ig1.css";
 
-interface Props {
-  assessment: Assessment;
-  controls: Control[];
-  rows: AssessmentControl[];
-  canEdit: boolean;
-  onProfile: (profile: string | null) => void;
+const categories = {
+  review: { label: "Needs review", color: "var(--cv-danger)" },
+  unrated: { label: "Unscored", color: "var(--bf-warning)" },
+  below: { label: "Below threshold", color: "var(--cv-success)" },
+};
+type Category = keyof typeof categories;
+
+export function riskLabel(row: SafeguardScore) {
+  if (!row.result) return row.reason || "Unscored";
+  return "Risk " + row.result.score + "/9 · " + row.result.band;
 }
 
-export default function Ig1Scores({ assessment, controls, rows, canEdit, onProfile }: Props) {
-  const tables = useGovernedTables();
-  const [busy, setBusy] = useState(false);
-  const [attentionOnly, setAttentionOnly] = useState(true);
-  const [input, setInput] = useState(assessment.ig1_profile ?? "");
-  let profile;
-  let error;
-  try {
-    if (assessment.ig1_profile) profile = parseProfile(assessment.ig1_profile);
-  } catch (e) {
-    error = String(e);
-  }
-  const scores = profile ? assessmentScores(profile, controls, rows) : [];
-  const unscored = scores.filter(s => !s.result).length;
-  const flagged = scores.filter(s => s.result && !s.result.belowThreshold).length;
+export function useIg1Review(enabled: boolean, assessmentId: string, customer: string, rows: AssessmentControl[]) {
+  const { mutate: read } = useWorkflowMutation<Ig1Report>(IG1_READ);
+  const { mutate: write, loading: saving } = useWorkflowMutation(IG1_RATE);
+  const [filter, setFilter] = useState<Category | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [response, setResponse] = useState<{ key: string; report?: Ig1Report; error?: string }>();
+  const key = JSON.stringify([assessmentId, customer, revision,
+    rows.map(r => [r.id, r.status, r.ig1_maturity, r.updated_at])]);
+  const refresh = () => setRevision(n => n + 1);
 
-  async function saveProfile(remove: boolean) {
-    setBusy(true);
-    try {
-      let raw = null;
-      if (!remove) {
-        const parsed = parseProfile(input);
-        const matches = assessmentScores(parsed, controls, rows);
-        const missing = matches.filter(s => !s.row);
-        if (missing.length) throw new Error("Missing or ambiguous assessment controls: " + missing.map(s => s.ref).join(", "));
-        raw = JSON.stringify(parsed);
-      }
-      const saved = await tables.update(TABLE_ASSESSMENTS, assessment.id, { ig1_profile: raw });
-      if (!saved) throw new Error("Could not save the scoring profile.");
-      onProfile(raw);
-      setInput(raw ?? "");
-    } catch (e) {
-      toast.error(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function rate(id: string, value: string) {
-    setBusy(true);
-    try {
-      const saved = await tables.update(TABLE_ASSESSMENT_CONTROLS, id, {
-        ig1_maturity: value ? Number(value) : null,
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    read({ assessment_id: assessmentId, customer_organization_id: customer || null })
+      .then(report => {
+        if (!cancelled) setResponse({ key, report });
+      })
+      .catch(error => {
+        if (!cancelled) setResponse({ key, error: String(error) });
       });
-      if (!saved) throw new Error("Could not save maturity.");
-    } catch (e) {
-      toast.error(String(e));
-    } finally {
-      setBusy(false);
+    return () => { cancelled = true; };
+  }, [enabled, assessmentId, customer, key, read]);
+
+  async function save(row: SafeguardScore, maturity: number | null) {
+    try {
+      await write({
+        assessment_control_id: row.assessment_control_id,
+        customer_organization_id: customer || null,
+        maturity, apply: true, confirm_apply: true,
+      });
+      refresh();
+      toast.success("Maturity saved for " + row.ref);
+    } catch (error) {
+      toast.error(String(error));
     }
   }
 
+  const current = enabled && response?.key === key ? response : undefined;
+  const report = current?.report;
+  const scores = report?.scores ?? [];
+  const byId = new Map(scores.map(row => [row.assessment_control_id, row]));
+  const focused = report && filter ? rows.filter(row => {
+    const score = byId.get(row.id);
+    return score && category(score) === filter;
+  }).sort((a, b) => (byId.get(b.id)?.result?.score ?? 0) - (byId.get(a.id)?.result?.score ?? 0)) : null;
+  return { report, error: current?.error, byId, filter, setFilter, focused, refresh, customer, save, saving };
+}
+
+type Review = ReturnType<typeof useIg1Review>;
+
+export function Ig1Summary({ review }: { review: Review }) {
+  const { report, error, filter, setFilter, refresh } = review;
+  if (error || (report && !report.profile.configured)) {
+    return <div className="ig1-summary">
+      <div className="ig1-line">
+        <span role="alert">IG1 unscored · {error || "Check the framework scoring profile."}</span>
+        <button className="cv-btn cv-btn--secondary cv-btn--sm" onClick={refresh}>Retry</button>
+      </div>
+    </div>;
+  }
+  if (!report) return <p className="cv-small" role="status">Checking safeguard risk…</p>;
+  const { profile, scores } = report;
+  const groups = (Object.keys(categories) as Category[]).map(id => ({
+    id, ...categories[id], count: scores.filter(row => category(row) === id).length,
+  }));
+  const unmatched = scores.filter(row => !row.assessment_control_id);
   return (
-    <section className="cv-card grid gap-3">
-      <h3>{method} · Assessment defaults</h3>
-      <p>Customer overrides are excluded. Scores indicate whether review is needed. Only a person can accept risk.</p>
-      {!profile && <p role="status">Unscored · {error ?? "Method data not loaded"}</p>}
-      {canEdit && (
-        <details open={!profile}>
-          <summary className="cursor-pointer">Configure scoring</summary>
-          <p className="my-2">Load or paste an operator-supplied JSON profile. Use exact framework control references.
-            Replacing or removing a profile retains maturity ratings.</p>
-          <pre className="overflow-x-auto text-xs mb-2">{`version = "${method}"
-snapshot = YYYY-MM-DD
-threshold = first score requiring review (2–9)
-indices = { asset class: numeric index }
-expectancy = { index: [scores for maturity 1 through 5] }
-safeguards = [{ ref, asset, impacts: [mission, operations, obligations] }]`}</pre>
-          <input type="file" accept=".json,application/json" aria-label="Load IG1 profile JSON"
-            className="block my-2" disabled={busy} onChange={async event => {
-              const file = event.target.files?.[0];
-              if (!file) return;
-              setBusy(true);
-              try {
-                setInput(await file.text());
-              } catch {
-                toast.error("Could not read the profile file.");
-              } finally {
-                setBusy(false);
-              }
-            }} />
-          <textarea aria-label="IG1 profile JSON" className="w-full border rounded p-2 font-mono text-sm"
-            rows={6} value={input} disabled={busy} onChange={e => setInput(e.target.value)} />
-          <button className="cv-btn cv-btn--primary cv-btn--sm" disabled={busy || !input.trim()}
-            onClick={() => saveProfile(false)}>Validate and apply</button>
-          {assessment.ig1_profile && <button className="cv-btn cv-btn--ghost cv-btn--sm"
-            disabled={busy} onClick={() => saveProfile(true)}>Remove profile</button>}
-        </details>
-      )}
-      {profile && <>
-        <p>Snapshot {profile.snapshot} · {scores.length} of 56 safeguards configured · {flagged} at or above {profile.threshold} · {unscored} unscored</p>
-        <label><input type="checkbox" checked={attentionOnly}
-          onChange={e => setAttentionOnly(e.target.checked)} /> Show only unscored and flagged safeguards</label>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead><tr><th>Safeguard</th><th>Assessment</th><th>Maturity</th><th>Risk</th></tr></thead>
-            <tbody>
-              {scores.filter(s => !attentionOnly || !s.result?.belowThreshold).map(({ ref, row, control, result, reason }) => (
-                <tr key={ref} className="border-t">
-                  <td className="py-3 pr-3">{ref} {control?.title}</td>
-                  <td className="pr-3">{row?.status?.replace(/_/g, " ") ?? "—"}</td>
-                  <td className="pr-3">
-                    {row && row.status !== "not_applicable" && (
-                      <select aria-label={ref + " maturity"} disabled={!canEdit || busy}
-                        value={result ? row.ig1_maturity! : ""} onChange={e => rate(row.id, e.target.value)}>
-                        <option value="">Unrated</option>
-                        {[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}
-                      </select>
-                    )}
-                  </td>
-                  <td>{result ? (
-                    <details>
-                      <summary className="cursor-pointer">{result.score} · {result.band}</summary>
-                      Index {result.index} gives expectancy {result.expectancy}. {result.expectancy} × max({result.impacts.join(", ")}) = {result.score}
-                    </details>
-                  ) : <>Unscored · {reason}</>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {attentionOnly && !flagged && !unscored && <p>All configured scores are below threshold.</p>}
+    <section className="ig1-summary" aria-label="Safeguard risk">
+      <div className="ig1-line">
+        <div>
+          <strong className="cv-h3">Safeguard risk</strong>
+          <p className="ig1-meta">{profile.version} · {profile.snapshot} · Review scores of {profile.threshold} or higher</p>
         </div>
+        <button className="cv-btn cv-btn--ghost cv-btn--sm" onClick={refresh} aria-label="Refresh risk scores">
+          {scores.length} of 56 configured <RefreshCw size={14} />
+        </button>
+      </div>
+      <div className="ig1-rail" aria-hidden="true">
+        {groups.map(group => group.count > 0 && <span key={group.id}
+          style={{ flex: group.count, background: group.color }} />)}
+      </div>
+      <div className="ig1-filters" role="group" aria-label="Filter controls by risk">
+        <button className="ig1-filter" aria-pressed={!filter} onClick={() => setFilter(null)}>All controls</button>
+        {groups.map(group => (
+          <button key={group.id} className="ig1-filter" aria-pressed={filter === group.id}
+            onClick={() => setFilter(filter === group.id ? null : group.id)}>
+            <span className="ig1-marker" style={{ background: group.color }} />
+            <strong>{group.count}</strong>{group.label}
+          </button>
+        ))}
+      </div>
+      {unmatched.length > 0 && <p role="status">Check the framework mapping for {unmatched.map(s => s.ref).join(", ")}.</p>}
+    </section>
+  );
+}
+
+interface RatingProps {
+  row: SafeguardScore;
+  scope: string;
+  canEdit: boolean;
+  review: Review;
+}
+
+export function Ig1Rating({ row, scope, canEdit, review }: RatingProps) {
+  const [draft, setDraft] = useState<number | null | undefined>();
+  if (!row.effective) return <p className="ig1-meta">{row.reason}</p>;
+  const inherited = review.customer && row.effective.maturity_source === "assessment_control";
+  const selected = draft === undefined ? row.effective.maturity : draft;
+  const preview = selected ? row.maturity_previews?.[selected] : null;
+  const target = row.result && !row.result.below_threshold
+    ? [1, 2, 3, 4, 5].find(level => level > (row.effective?.maturity ?? 0) && row.maturity_previews[level]?.below_threshold)
+    : undefined;
+  const editable = canEdit && (!review.customer || !!row.override_id);
+  const changed = draft !== undefined && draft !== row.effective.maturity;
+  return (
+    <section className="ig1-rating" aria-label={row.ref + " risk"}>
+      <div className="ig1-line">
+        <strong>Safeguard maturity</strong>
+        <span className="ig1-meta">{scope}{inherited && " · Inherited"} · {row.effective.maturity ? "Maturity " + row.effective.maturity + "/5" : "Unrated"}</span>
+      </div>
+      {Object.keys(row.maturity_previews ?? {}).length > 0 && <>
+        <div className="ig1-options ig1-levels" role="group" aria-label="Preview maturity">
+          <span className="mr-2">Preview maturity</span>
+          {[1, 2, 3, 4, 5].map(level => (
+            <button key={level} className="cv-btn cv-btn--secondary cv-btn--sm" aria-pressed={selected === level}
+              disabled={review.saving} onClick={() => setDraft(level)}>{level}</button>
+          ))}
+          {editable && !inherited && row.effective.maturity && <button className="cv-btn cv-btn--ghost cv-btn--sm"
+            disabled={review.saving} onClick={() => setDraft(null)}>{review.customer ? "Use baseline" : "Clear rating"}</button>}
+        </div>
+        {!changed && target && <p className="ig1-meta">
+          At maturity {target}, projected risk falls to {row.maturity_previews[target].score}/9, below the review threshold.
+        </p>}
+        {changed && <div className="ig1-line ig1-preview">
+          <span role="status">{preview ? "Projected risk " + preview.score + "/9 · " + preview.band : review.customer ? "Restore the baseline rating?" : "Clear this maturity rating?"}</span>
+          <div className="ig1-options">
+            <button className="cv-btn cv-btn--ghost cv-btn--sm" disabled={review.saving} onClick={() => setDraft(undefined)}>Cancel</button>
+            {editable && <button className="cv-btn cv-btn--primary cv-btn--sm" disabled={review.saving}
+              onClick={() => review.save(row, draft)}>Save rating · {scope}</button>}
+          </div>
+        </div>}
+        {canEdit && !editable && <p className="ig1-meta">This customer inherits the baseline. A separate rating requires a customer status override.</p>}
       </>}
+      {row.result && <details>
+        <summary>How this score was calculated</summary>
+        <p>Index {row.result.index} and maturity {row.effective.maturity} give an expectancy of {row.result.expectancy}.
+          {" "}The highest impact across mission, operations and obligations ({row.result.impacts.join(", ")})
+          {" "}is {Math.max(...row.result.impacts)}. {row.result.expectancy} × {Math.max(...row.result.impacts)} = {row.result.score}.</p>
+      </details>}
     </section>
   );
 }

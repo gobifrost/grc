@@ -7,6 +7,8 @@ import { useParams } from "react-router-dom";
 import PageHeader from "../../components/shared/PageHeader";
 import ScopeBadge from "../../components/shared/ScopeBadge";
 import { confirm } from "../../components/shared/ConfirmDialog";
+import Ig1Setup from "../../components/framework-builder/Ig1Setup";
+import { useOrganizationView } from "../../lib/organization-view";
 import DomainGroup from "../../components/framework-builder/DomainGroup";
 import InlineEdit from "../../components/framework-builder/InlineEdit";
 import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
@@ -31,6 +33,7 @@ const deleteRow = (table: string, id: string) => tables.delete(table, id);
 
 export default function FrameworkBuilderPage() {
   const { canEdit } = useGrcPermissions();
+  const { canSwitchOrganizations } = useOrganizationView();
   const params = useParams<{ id: string }>();
   const navigate = useNavigate();
   const frameworkId = params.id ?? "";
@@ -489,6 +492,7 @@ export default function FrameworkBuilderPage() {
 
       <div
         style={{
+          flexWrap: "wrap",
           position: "sticky",
           top: 0,
           zIndex: 5,
@@ -511,6 +515,9 @@ export default function FrameworkBuilderPage() {
           {domains.length} domain{domains.length === 1 ? "" : "s"} · {totalControls} control
           {totalControls === 1 ? "" : "s"}
         </span>
+        {canEdit && canSwitchOrganizations && (
+          <Ig1Setup key={framework.id} framework={framework} onChange={() => setReloadKey(k => k + 1)} />
+        )}
       </div>
 
       {domainsLoading && domains.length === 0 ? (

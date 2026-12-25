@@ -46,6 +46,8 @@ export interface LinkedExceptionRecord {
 }
 
 interface ControlRowProps {
+  riskLabel?: string;
+  riskEditor?: React.ReactNode;
   ac: AssessmentControl;
   control: Control | undefined;
   evidence: Evidence[]; // evidence rows attached to this control on this assessment
@@ -85,6 +87,8 @@ interface ControlRowProps {
 
 export default function ControlRow({
   ac,
+  riskLabel,
+  riskEditor,
   control,
   evidence,
   mappedAppliedControls = [],
@@ -336,6 +340,7 @@ export default function ControlRow({
                 </span>
               ) : null}
             </div>
+            {riskLabel && <div className="ig1-label">{riskLabel}</div>}
             {!expanded && ac.notes ? (
               <div
                 className="cv-small"
@@ -364,6 +369,7 @@ export default function ControlRow({
             </div>
           ) : null}
 
+          {riskEditor}
           <div className="cv-assessment-control__evaluation">
             <div>
               <div className="cv-section-label" style={{ marginBottom: 4 }}>
